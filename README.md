@@ -1,6 +1,6 @@
 1. Project Architecture & Explanation
 Project Overview
-The Student Assistant RAG (Retrieval-Augmented Generation) System is a full-stack, local AI-powered web application built specifically for university students. It bridges the gap between an LLM's general capabilities and confidential, university-specific documents (such as student handbooks, code of conduct, and exam guidelines) by providing accurate, context-grounded answers complete with exact document page references.
+The Personalized Assistant RAG (Retrieval-Augmented Generation) System is a full-stack, local AI-powered web application built specifically for personalized output on specific document. It bridges the gap between an LLM's general capabilities and confidential, confidential documents by providing accurate, context-grounded answers complete with exact document page references.
 
 Core Components & Architecture
 Frontend (templates/index.html):
@@ -31,65 +31,82 @@ Sends the retrieved context alongside user queries to Groq’s blazing-fast LLM 
 
 2. System Workflow Flowchart
 Plaintext
- ┌─────────────────────────────────────────────────────────┐
- |                   PHASE 1: INGESTION                    |
- |          (Runs locally once via 'ingest.py')            |
- └────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-                 [ student_handbook.pdf ]
-                              │
-                              ▼
-                   [ PyPDFLoader (LangChain) ]
-                              │
-                              ▼
-              [ RecursiveCharacterTextSplitter ]
-                              │
-                              ▼
-              [ HuggingFace Embeddings Model ]
-                              │
-                              ▼
-                 [ ChromaDB Vector Database ] 
-                (Stored locally in /chroma_db)
-                              │
-                              ▼
- ┌─────────────────────────────────────────────────────────┐
- |                    PHASE 2: RUNTIME                     |
- |             (Live interaction via Flask)                |
- └────────────────────────────┬────────────────────────────┘
-                              │
-                              ▼
-               [ User types query in Web UI ]
-                              │
-                              ▼
-               [ Flask Backend Server (/ask) ]
-                              │
-        ┌─────────────────────┴─────────────────────┐
-        ▼                                           ▼
- [ 1. Vector Search ]                       [ 2. Prompt Builder ]
-   • ChromaDB searches                        • Combines system rules,
-     local database for top                     retrieved text chunks,
-     3 relevant chunks.                         and user question.
-        │                                           │
-        └─────────────────────┬─────────────────────┘
-                              │
-                              ▼
-             [ Groq LLM Inference API (Llama/GPT-OSS) ]
-             (Synthesizes human-like context-backed answer)
-                              │
-                              ▼
-             [ Flask Backend Packages JSON Response ]
-             (Includes AI Answer + Page Source Numbers)
-                              │
-                              ▼
-             [ Frontend Web UI Renders Final Message ]
+┌────────────────────────────────────────────────────────────────────────┐
+ |                      1. APPLICATION INITIALIZATION                     |
+ └───────────────────────────────────┬────────────────────────────────────┘
+                                     │
+                                     ▼
+                  [ Load Environment Variables (.env) ]
+                                     │
+                                     ▼
+           [ Initialize Hugging Face Embeddings ('all-MiniLM-L6-v2') ]
+                                     │
+                                     ▼
+                [ Initialize Groq LLM ('openai/gpt-oss-120b') ]
+                                     │
+                                     ▼
+                [ Start Flask Web Server on Port 5000 ]
+
+
+ ┌────────────────────────────────────────────────────────────────────────┐
+ |                      2. DYNAMIC PDF UPLOAD WORKFLOW                    |
+ |                               (POST /upload)                           |
+ └───────────────────────────────────┬────────────────────────────────────┘
+                                     │
+                                     ▼
+                 [ User uploads PDF file via Web UI ]
+                                     │
+                                     ▼
+               [ Save file locally to /uploads folder ]
+                                     │
+                                     ▼
+                  [ LangChain PyPDFLoader extracts text ]
+                                     │
+                                     ▼
+            [ RecursiveCharacterTextSplitter (Chunks: 500 chars) ]
+                                     │
+                                     ▼
+           [ ChromaDB Vector Store created & saved to /chroma_db ]
+                                     │
+                                     ▼
+              [ Initialize Retriever (k=3 semantic matches) ]
+
+
+ ┌────────────────────────────────────────────────────────────────────────┐
+ |                    3. RUNTIME QUERY & RAG WORKFLOW                     |
+ |                                (POST /ask)                             |
+ └───────────────────────────────────┬────────────────────────────────────┘
+                                     │
+                                     ▼
+                [ User types question in Web UI chat box ]
+                                     │
+                                     ▼
+                [ Flask backend receives query payload ]
+                                     │
+                                     ▼
+         [ Vector Similarity Search: Retriever queries ChromaDB ]
+                                     │
+                                     ▼
+       [ Extract Top-3 Text Chunks & Get Source Page Metadata ]
+                                     │
+                                     ▼
+           [ Prompt Construction: Combine System Rules + Context + Query ]
+                                     │
+                                     ▼
+         [ Groq LLM Inference API generates context-grounded response ]
+                                     │
+                                     ▼
+           [ Append Page Source Citations to Response String ]
+                                     │
+                                     ▼
+         [ JSON Response sent back to Frontend & Rendered in Chat UI ]
 3. README File (README.md)
 Create a file named README.md in your project root directory and paste the content below into it:
 
 Markdown
-# 🎓 University Student Assistant - Local RAG Application
+# 🎓 Personalized Assistant - Local RAG Application
 
-A full-stack Retrieval-Augmented Generation (RAG) web application built to help university students instantly query their official student handbooks. The application runs locally using **Flask**, **LangChain**, **ChromaDB**, **Hugging Face**, and **Groq's high-speed LLM inference API**.
+A full-stack Retrieval-Augmented Generation (RAG) web application built to help people instantly query their official handbooks/documnets. The application runs locally using **Flask**, **LangChain**, **ChromaDB**, **Hugging Face**, and **Groq's high-speed LLM inference API**.
 
 ---
 
