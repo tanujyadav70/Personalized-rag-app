@@ -3,110 +3,120 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>University Student Assistant</title>
+    <title>Universal RAG Assistant</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-gray-900 text-gray-100 h-screen flex flex-col justify-between font-sans">
+<body class="bg-gray-900 text-white h-screen flex flex-col">
 
-    <!-- Header -->
-    <header class="bg-gray-800 border-b border-gray-700 p-4 text-center shadow-md">
-        <h1 class="text-2xl font-bold text-blue-400">🎓 University Student Handbook Assistant</h1>
-        <p class="text-sm text-gray-400 mt-1">Ask questions based on your university guidelines</p>
+    <!-- Top Navigation / Upload Bar -->
+    <header class="bg-gray-800 border-b border-gray-700 p-4 flex flex-wrap justify-between items-center shadow-md">
+        <h1 class="text-xl font-bold text-blue-400">📄 Universal Document AI Assistant</h1>
+        
+        <form id="uploadForm" class="flex items-center gap-2 mt-2 sm:mt-0">
+            <input type="file" id="pdfFile" name="file" accept=".pdf" class="text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
+            <button type="submit" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition">Upload & Process</button>
+        </form>
     </header>
 
-    <!-- Chat Box -->
-    <main id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-6 max-w-4xl w-full mx-auto scroll-smooth">
-        <!-- Initial Assistant Message -->
-        <div class="flex items-start space-x-3 mt-4">
-            <div class="bg-blue-600 text-white rounded-full h-10 w-10 flex items-center justify-center font-bold shadow-lg">AI</div>
-            <div class="bg-gray-800 p-4 rounded-xl rounded-tl-none shadow-md max-w-2xl text-sm leading-relaxed">
-                Hello! I am your AI student assistant. Ask me anything regarding attendance, leaves, exams, or university rules!
-            </div>
+    <!-- Chat Container -->
+    <div id="chat-container" class="flex-1 overflow-y-auto p-4 space-y-4 max-w-4xl w-full mx-auto">
+        <div class="bg-gray-800 p-4 rounded-xl shadow-md">
+            <p class="text-gray-300">👋 Welcome! Upload any PDF document above, and ask me anything about its contents.</p>
         </div>
-    </main>
+    </div>
 
     <!-- Input Area -->
-    <footer class="bg-gray-800 border-t border-gray-700 p-4 shadow-inner">
-        <form id="chat-form" class="max-w-4xl mx-auto flex gap-3">
-            <input type="text" id="user-input" placeholder="Type your question here..." required autocomplete="off"
-                class="flex-1 bg-gray-900 border border-gray-600 rounded-lg px-4 py-3 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm shadow-inner">
-            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-lg text-sm font-semibold transition shadow-lg">
-                Send
-            </button>
+    <div class="bg-gray-800 border-t border-gray-700 p-4">
+        <form id="chatForm" class="max-w-4xl mx-auto flex gap-2">
+            <input type="text" id="messageInput" placeholder="Ask a question about your uploaded document..." class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500">
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-lg font-medium transition">Send</button>
         </form>
-    </footer>
+    </div>
 
-    <!-- JavaScript logic -->
     <script>
-        const chatContainer = document.getElementById("chat-container");
-        const chatForm = document.getElementById("chat-form");
-        const userInput = document.getElementById("user-input");
-
-        chatForm.addEventListener("submit", async (e) => {
+        // Handle PDF Upload
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
             e.preventDefault();
-            const query = userInput.value.trim();
-            if (!query) return;
+            const fileInput = document.getElementById('pdfFile');
+            if (fileInput.files.length === 0) {
+                alert('Please select a PDF file first!');
+                return;
+            }
 
-            // 1. Add user message to screen
-            appendMessage(query, "user");
-            userInput.value = "";
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
 
-            // 2. Add 'Thinking...' indicator
-            const loadingId = appendMessage("Thinking...", "ai", true);
+            const chatContainer = document.getElementById('chat-container');
+            chatContainer.innerHTML += `<div class="bg-blue-900/50 p-3 rounded-lg text-sm text-blue-200">⏳ Uploading and processing document... Please wait.</div>`;
 
             try {
-                // 3. Send request to backend
-                const response = await fetch("/ask", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ query })
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
                 });
                 const data = await response.json();
-
-                // 4. Remove loading indicator & add real response
-                document.getElementById(loadingId).remove();
                 
-                if (data.error) {
-                    appendMessage("Error: " + data.error, "ai");
+                if (data.success) {
+                    chatContainer.innerHTML += `<div class="bg-green-900/50 p-3 rounded-lg text-sm text-green-200">✅ Successfully loaded: <b>${data.filename}</b>. You can now ask questions!</div>`;
                 } else {
-                    let responseText = data.answer;
-                    if (data.sources && data.sources.length > 0) {
-                        responseText += `<br><br><span class="text-xs text-blue-300 font-semibold">📄 Retrieved from Pages: ${data.sources.join(", ")}</span>`;
-                    }
-                    appendMessage(responseText, "ai", false, true);
+                    chatContainer.innerHTML += `<div class="bg-red-900/50 p-3 rounded-lg text-sm text-red-200">❌ Error: ${data.error}</div>`;
                 }
-
             } catch (err) {
-                document.getElementById(loadingId).remove();
-                appendMessage("Error: Could not connect to the server.", "ai");
+                chatContainer.innerHTML += `<div class="bg-red-900/50 p-3 rounded-lg text-sm text-red-200">❌ Failed to upload file.</div>`;
             }
             chatContainer.scrollTop = chatContainer.scrollHeight;
         });
 
-        function appendMessage(text, sender, isLoading = false, isHTML = false) {
-            const id = 'msg-' + Date.now();
-            const isUser = sender === "user";
-            
-            const wrapper = document.createElement("div");
-            wrapper.id = id;
-            wrapper.className = `flex items-start space-x-3 ${isUser ? "flex-row-reverse space-x-reverse" : ""}`;
-            
-            const avatar = document.createElement("div");
-            avatar.className = `${isUser ? "bg-green-600" : "bg-blue-600"} text-white rounded-full h-10 w-10 flex items-center justify-center font-bold shadow-lg flex-shrink-0`;
-            avatar.innerText = isUser ? "You" : "AI";
+        // Handle Chat Messages
+        document.getElementById('chatForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const inputField = document.getElementById('messageInput');
+            const message = inputField.value.trim();
+            if (!message) return;
 
-            const bubble = document.createElement("div");
-            bubble.className = `${isUser ? "bg-blue-600 text-white rounded-tr-none" : "bg-gray-800 text-gray-100 rounded-tl-none"} p-4 rounded-xl shadow-md max-w-2xl text-sm leading-relaxed`;
+            const chatContainer = document.getElementById('chat-container');
             
-            if (isHTML) { bubble.innerHTML = text; } 
-            else { bubble.innerText = text; }
+            // Append user message
+            chatContainer.innerHTML += `
+                <div class="flex justify-end">
+                    <div class="bg-blue-600 text-white px-4 py-2 rounded-xl max-w-lg">${message}</div>
+                </div>`;
+            
+            inputField.value = '';
+            chatContainer.scrollTop = chatContainer.scrollHeight;
 
-            wrapper.appendChild(avatar);
-            wrapper.appendChild(bubble);
-            chatContainer.appendChild(wrapper);
-            return id;
-        }
+            // Append loading state
+            const loadingId = 'loading-' + Date.now();
+            chatContainer.innerHTML += `
+                <div id="${loadingId}" class="flex justify-start">
+                    <div class="bg-gray-800 text-gray-400 px-4 py-2 rounded-xl">Thinking...</div>
+                </div>`;
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            try {
+                const response = await fetch('/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const data = await response.json();
+                
+                document.getElementById(loadingId).remove();
+
+                // Append bot response
+                chatContainer.innerHTML += `
+                    <div class="flex justify-start">
+                        <div class="bg-gray-800 text-gray-200 px-4 py-2 rounded-xl max-w-lg whitespace-pre-wrap">${data.answer}</div>
+                    </div>`;
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                chatContainer.innerHTML += `
+                    <div class="flex justify-start">
+                        <div class="bg-red-800 text-white px-4 py-2 rounded-xl">Error getting response from server.</div>
+                    </div>`;
+            }
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        });
     </script>
 </body>
 </html>
